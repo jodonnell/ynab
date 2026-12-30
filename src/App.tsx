@@ -1,58 +1,83 @@
-import './App.css'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import logo from './assets/tidemark.svg'
+import { loadLedger, saveLedger } from './lib/storage'
+import { EMPTY_LEDGER, type Ledger } from './lib/types'
+import { ImportPage } from './pages/ImportPage'
+import { RecurringPage } from './pages/RecurringPage'
+import { TransactionsPage } from './pages/TransactionsPage'
+
+const PAGES = { transactions: 'Transactions', recurring: 'Recurring', import: 'Import' } as const
+type Page = keyof typeof PAGES
+
+const pageFromHash = (): Page => {
+  const name = window.location.hash.replace(/^#\/?/, '')
+  return name in PAGES ? (name as Page) : 'transactions'
+}
 
 function App() {
+  const [page, setPage] = useState(pageFromHash)
+  const [ledger, setLedger] = useState<Ledger | null>(null)
+  const [problem, setProblem] = useState('')
+  const saves = useRef(Promise.resolve())
+
+  useEffect(() => {
+    const onHashChange = () => setPage(pageFromHash())
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  useEffect(() => {
+    loadLedger().then(
+      (saved) => setLedger(saved ?? EMPTY_LEDGER),
+      () => {
+        setLedger(EMPTY_LEDGER)
+        setProblem('Saved data could not be opened in this browser. Changes may not be kept.')
+      }
+    )
+  }, [])
+
+  const update = useCallback((next: Ledger) => {
+    setLedger(next)
+    // Queued so that quick successive edits are written in order.
+    saves.current = saves.current
+      .then(() => saveLedger(next))
+      .then(
+        () => setProblem(''),
+        () => setProblem('Your last change could not be saved in this browser.')
+      )
+  }, [])
+
   return (
-    <div className="app-shell">
-      <header className="shell-header">
-        <div className="brand">
-          <span className="dot" />
-          <div>
-            <p className="eyebrow">App Shell</p>
-            <h1>Vite + React + TS</h1>
-          </div>
-        </div>
-        <nav>
-          <button className="ghost">Docs</button>
-          <button className="primary">Get Started</button>
+    <>
+      <header className="topbar">
+        <a className="brand" href="#/transactions">
+          <img src={logo} alt="" width="28" height="28" />
+          Tidemark
+        </a>
+        <nav aria-label="Pages">
+          {Object.entries(PAGES).map(([name, label]) => (
+            <a key={name} href={`#/${name}`} aria-current={page === name ? 'page' : undefined}>
+              {label}
+            </a>
+          ))}
         </nav>
       </header>
-
-      <main className="shell-main">
-        <section className="panel">
-          <p className="eyebrow">Overview</p>
-          <h2>Drop your first component here</h2>
-          <p className="muted">
-            Replace this section with your own layout. The project is prewired with TypeScript,
-            React, Vite, and fast HMR. Edit <code>src/App.tsx</code> to begin.
+      <main>
+        {problem && (
+          <p className="notice error" role="alert">
+            {problem}
           </p>
-        </section>
-
-        <section className="panel grid">
-          <div>
-            <p className="eyebrow">Commands</p>
-            <ul>
-              <li>
-                <code>npm run dev</code> — start the dev server
-              </li>
-              <li>
-                <code>npm run build</code> — create a production bundle
-              </li>
-              <li>
-                <code>npm run lint</code> — run TypeScript + ESLint checks
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p className="eyebrow">Next steps</p>
-            <ul>
-              <li>Add routes or state management</li>
-              <li>Swap out styles for your design system</li>
-              <li>Wire APIs and real data</li>
-            </ul>
-          </div>
-        </section>
+        )}
+        {ledger &&
+          (page === 'recurring' ? (
+            <RecurringPage ledger={ledger} onChange={update} />
+          ) : page === 'import' ? (
+            <ImportPage ledger={ledger} onChange={update} />
+          ) : (
+            <TransactionsPage ledger={ledger} onChange={update} />
+          ))}
       </main>
-    </div>
+    </>
   )
 }
 

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Browser game template: React 19 + TypeScript + Vite 8, tested with Vitest + Testing Library (jsdom).
+Tidemark, a personal transaction tracker that imports YNAB exports and finds recurring costs. React 19 + TypeScript + Vite 8, tested with Vitest + Testing Library (jsdom).
 
 ## Commands
 
@@ -14,7 +14,8 @@ Browser game template: React 19 + TypeScript + Vite 8, tested with Vitest + Test
 
 - `src/` — app code (`main.tsx` entry, `App.tsx` root component)
 - `test/unit/` — tests (`*.test.ts(x)`), setup in `test/setupTests.ts`
-- `public/` — static files served as-is; `assets/` is overwritten by deploy
+- `src/lib/` — import, recurring detection and storage logic; `src/pages/` — one file per page
+- `src/assets/` — bundled files (deploy does not copy `public/`); root `assets/` is overwritten by deploy
 - `@/` import alias maps to the repo root
 
 ## Before finishing a change
